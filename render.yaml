@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: instaconnect-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerCommand: sh -c "node dist/jobs/migrate.js && exec node dist/index.js"
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "4100"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: WEB_ORIGIN
+        value: https://instaconnect-phi.vercel.app
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATA_KEY
+        generateValue: true
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_NAME
+        value: instaconnect
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: FFMPEG
+        value: ffmpeg
+      - key: FFPROBE
+        value: ffprobe
+      - key: ENABLE_HLS
+        value: "false"
+      - key: ICE_SERVERS
+        value: "[]"
