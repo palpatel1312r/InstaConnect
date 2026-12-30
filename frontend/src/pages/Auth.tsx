@@ -185,15 +185,16 @@ export function Auth() {
           >
             {mode === 'register' && (
               <>
-                {field('full_name', 'Full name')}
-                {field('username', 'Username')}
+                {field('full_name', 'Full name', 'text', 'Enter your full name')}
+                {field('username', 'Username', 'text', 'Choose a username')}
                 {available && <small>{available}</small>}
               </>
             )}
             {mode === 'login' &&
               !credential &&
               field('login', 'Email or username', 'text', 'Enter email or username')}
-            {(mode === 'register' || mode === 'forgot-password') && field('email', 'Email', 'email')}
+            {(mode === 'register' || mode === 'forgot-password') &&
+              field('email', 'Email', 'email', 'Enter your email')}
             {mode !== 'forgot-password' &&
               mode !== 'verify' &&
               !credential &&
@@ -203,7 +204,7 @@ export function Auth() {
                 'password',
                 mode === 'login' ? 'Enter your password' : 'At least 10 characters',
               )}
-            {two && field('code', 'Authenticator code')}
+            {two && field('code', 'Authenticator code', 'text', 'Enter 6-digit code')}
             {mode === 'login' && !two && (
               <button type="button" className="link self-end" onClick={() => change('forgot-password')}>
                 Forgot password?

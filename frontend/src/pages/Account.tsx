@@ -12,6 +12,7 @@ import {
   Heart,
   Camera,
   Check,
+  LogOut,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import {
@@ -96,6 +97,12 @@ export function Profile() {
             <Icon label="Share profile" onClick={() => open('QR code')}>
               <QrCode />
             </Icon>
+            {own && (
+              <button type="button" className="soft danger ml-auto" onClick={logout}>
+                <LogOut size={16} />
+                Log out
+              </button>
+            )}
           </div>
           <div className="counts">
             <span>
