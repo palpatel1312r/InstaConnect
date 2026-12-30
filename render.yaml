@@ -29,6 +29,10 @@ services:
         sync: false
       - key: DB_PASSWORD
         sync: false
+      - key: DB_SSL
+        value: "true"
+      - key: DB_SSL_REJECT_UNAUTHORIZED
+        value: "false"
       - key: FFMPEG
         value: ffmpeg
       - key: FFPROBE

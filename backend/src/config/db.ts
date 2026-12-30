@@ -17,6 +17,9 @@ export const config = {
   ...(!production || env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL === 'true'
     ? { allowPublicKeyRetrieval: true }
     : {}),
+  ...(env.DB_SSL === 'true'
+    ? { ssl: { rejectUnauthorized: env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' } }
+    : {}),
 }
 export const db = mysql.createPool(config)
 db.pool.on('connection', (c) => c.query("SET time_zone='+00:00'"))
