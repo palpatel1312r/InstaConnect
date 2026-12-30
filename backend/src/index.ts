@@ -38,7 +38,16 @@ app.use(
     crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
   }),
 )
-app.use(cors({ origin, credentials: true }), cookieParser(), express.json({ limit: '64kb' }))
+const allowedOrigin = (o?: string) =>
+  !o ||
+  o === origin ||
+  o === 'https://instaconnect-palpatel1312rs-projects.vercel.app' ||
+  /^https:\/\/instaconnect-[a-z0-9]+-palpatel1312rs-projects\.vercel\.app$/.test(o)
+app.use(
+  cors({ origin: (o, cb) => cb(null, allowedOrigin(o)), credentials: true }),
+  cookieParser(),
+  express.json({ limit: '64kb' }),
+)
 app.get('/health', async (req, res) => {
   await one('SELECT 1 FROM users LIMIT 1')
   res.json({ ok: true })
@@ -50,7 +59,7 @@ app.use(
     res.set('Cache-Control', 'private, no-store')
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method))
       ensure(
-        req.get('X-InstaConnect') === '1' && (!req.get('Origin') || req.get('Origin') === origin),
+        req.get('X-InstaConnect') === '1' && allowedOrigin(req.get('Origin')),
         403,
         'Origin or CSRF header invalid',
       )
