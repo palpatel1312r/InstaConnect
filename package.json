@@ -1,0 +1,32 @@
+{
+  "name": "instaconnect",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "concurrently -k \"npm -w backend run dev\" \"npm -w frontend run dev\"",
+    "build": "npm -w backend run build && npm -w frontend run build",
+    "start": "npm -w backend start",
+    "migrate": "npm -w backend run migrate",
+    "seed": "npm -w backend run seed",
+    "admin": "npm -w backend run admin --",
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "format": "prettier --write \"{backend/src,frontend/src,tests,scripts}/**/*.{ts,tsx,mjs,css}\"",
+    "test:live": "node tests/live.mjs",
+    "uploads:check": "npm -w backend run cleanup --"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.0",
+    "prettier": "^3.5.3",
+    "typescript": "~5.9.3",
+    "playwright": "^1.55.0"
+  }
+}

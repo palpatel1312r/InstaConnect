@@ -1,0 +1,242 @@
+import { useState, useEffect, useRef } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { ArrowRight, Eye, EyeOff, MapPin } from 'lucide-react'
+import toast from 'react-hot-toast'
+import { api, Data, get, message, useData, invalidate, cache } from '../services/api'
+import { Brand } from '../components/ui'
+const pass = z.string().min(10, 'Choose at least 10 characters').max(72)
+const schemas = {
+  login: z.object({
+    login: z.string().trim().min(1),
+    password: z.string().min(1),
+    code: z.string().optional(),
+  }),
+  register: z.object({
+    full_name: z.string().trim().min(1).max(80),
+    username: z.string().regex(/^[a-zA-Z0-9_]{3,30}$/, 'Use 3–30 letters, numbers or underscores'),
+    email: z.string().email(),
+    password: pass,
+  }),
+  'forgot-password': z.object({ email: z.string().email() }),
+  'reset-password': z.object({ password: pass }),
+  verify: z.object({}),
+}
+type Mode = keyof typeof schemas
+export function Auth() {
+  const hash = new URLSearchParams(location.hash.slice(1))
+  const [mode, setMode] = useState<Mode>(
+    hash.has('verify') ? 'verify' : hash.has('reset') ? 'reset-password' : 'login',
+  )
+  const [show, setShow] = useState(false),
+    [two, setTwo] = useState(false),
+    [credential, setCredential] = useState(''),
+    [available, check] = useState(''),
+    [info, setInfo] = useState('')
+  const config = useData<Data>('/auth/config').data,
+    google = useRef<HTMLDivElement>(null)
+  const {
+    register,
+    handleSubmit,
+    reset,
+    watch,
+    formState: { errors, isSubmitting },
+  } = useForm<Data>({ resolver: zodResolver(schemas[mode] as any) })
+  const user = watch('username'),
+    code = watch('code')
+  function change(m: Mode) {
+    history.replaceState(null, '', location.pathname)
+    reset()
+    setMode(m)
+    setInfo('')
+    setTwo(false)
+    setCredential('')
+  }
+  const success = async () => {
+    await invalidate('/auth/me')
+    if (!cache.getQueryData(['/auth/me'])) location.assign('/')
+  }
+  async function googleAuth(token: string, pin = '') {
+    try {
+      await api.post('/auth/google', { credential: token, code: pin })
+      await success()
+    } catch (e) {
+      if (message(e).includes('authenticator')) {
+        setTwo(true)
+        setCredential(token)
+      }
+      toast.error(message(e))
+    }
+  }
+  useEffect(() => {
+    if (!config?.google || mode !== 'login' || two) return
+    const s = document.createElement('script')
+    s.src = 'https://accounts.google.com/gsi/client'
+    s.async = true
+    s.onload = () => {
+      if (!google.current) return
+      const g = (window as any).google.accounts.id
+      g.initialize({ client_id: config.google, callback: (d: any) => googleAuth(d.credential) })
+      g.renderButton(google.current, { size: 'large', width: 280 })
+    }
+    document.head.appendChild(s)
+    return () => s.remove()
+  }, [config?.google, mode, two])
+  useEffect(() => {
+    check('')
+    if (mode !== 'register' || !user || !/^\w{3,30}$/.test(user)) return
+    const timer = setTimeout(
+      () =>
+        get('/auth/available?username=' + user)
+          .then((x) => check(x.available ? 'Username available' : 'Already taken'))
+          .catch(() => {}),
+      450,
+    )
+    return () => clearTimeout(timer)
+  }, [user, mode])
+  const titles = {
+    login: 'Welcome back',
+    register: 'Create your account',
+    'forgot-password': 'Find your account',
+    'reset-password': 'Reset password',
+    verify: 'Verify your email',
+  }
+  const submit = handleSubmit(async (data) => {
+    try {
+      await api.post('/auth/' + mode, { ...data, token: hash.get('verify') || hash.get('reset') })
+      if (mode === 'register' || mode === 'login') await success()
+      else {
+        const msg =
+          mode === 'forgot-password'
+            ? 'If your account exists, check your email for a reset link.'
+            : mode === 'verify'
+              ? 'Email verified.'
+              : 'Password updated.'
+        change('login')
+        setInfo(msg)
+        if (mode === 'verify' && cache.getQueryData(['/auth/me'])) location.assign('/')
+      }
+    } catch (e) {
+      if (message(e).includes('authenticator')) setTwo(true)
+      toast.error(message(e))
+    }
+  })
+  const field = (key: string, label: string, type = 'text', placeholder = '') => (
+    <label>
+      {label}
+      <span className="relative block">
+        <input
+          type={type === 'password' && show ? 'text' : type}
+          placeholder={placeholder}
+          {...register(key)}
+          autoComplete={
+            key === 'password' ? (mode === 'login' ? 'current-password' : 'new-password') : key
+          }
+        />
+        {type === 'password' && (
+          <button
+            className="eye"
+            type="button"
+            aria-label="Show password"
+            onClick={() => setShow(!show)}
+          >
+            {show ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        )}
+      </span>
+      {errors[key] && <small className="error">{String(errors[key]?.message)}</small>}
+    </label>
+  )
+  return (
+    <main className="auth">
+      <section className="coast">
+        <div className="sun" />
+        <div>
+          <h1>
+            Life in the
+            <br />
+            little moments<span>.</span>
+          </h1>
+          <p>Share yours with the people you love.</p>
+        </div>
+        <span className="row">
+          <MapPin size={16} /> By the sea
+        </span>
+      </section>
+      <section className="authbox">
+        <div className="stack">
+          <Brand />
+          <div>
+            <h1>{two ? 'Two-step verification' : titles[mode]}</h1>
+            {mode === 'login' && !two && <p>Sign in to see what’s new.</p>}
+            {info && <p className="link">{info}</p>}
+          </div>
+          <form
+            className="stack"
+            onSubmit={
+              credential
+                ? (e) => {
+                    e.preventDefault()
+                    void googleAuth(credential, code)
+                  }
+                : submit
+            }
+          >
+            {mode === 'register' && (
+              <>
+                {field('full_name', 'Full name')}
+                {field('username', 'Username')}
+                {available && <small>{available}</small>}
+              </>
+            )}
+            {mode === 'login' &&
+              !credential &&
+              field('login', 'Email or username', 'text', 'Enter email or username')}
+            {(mode === 'register' || mode === 'forgot-password') && field('email', 'Email', 'email')}
+            {mode !== 'forgot-password' &&
+              mode !== 'verify' &&
+              !credential &&
+              field(
+                'password',
+                'Password',
+                'password',
+                mode === 'login' ? 'Enter your password' : 'At least 10 characters',
+              )}
+            {two && field('code', 'Authenticator code')}
+            {mode === 'login' && !two && (
+              <button type="button" className="link self-end" onClick={() => change('forgot-password')}>
+                Forgot password?
+              </button>
+            )}
+            <button className="primary" disabled={isSubmitting}>
+              {isSubmitting
+                ? 'Please wait…'
+                : mode === 'login'
+                  ? 'Sign in'
+                  : mode === 'forgot-password'
+                    ? 'Send reset link'
+                    : titles[mode]}
+              <ArrowRight size={18} />
+            </button>
+          </form>
+          {config?.google && mode === 'login' && !two && <div ref={google} />}
+          {mode !== 'login' || two ? (
+            <button className="link" onClick={() => change('login')}>
+              Back to sign in
+            </button>
+          ) : (
+            config?.registration && (
+              <p className="center">
+                New to InstaConnect?{' '}
+                <button className="link" onClick={() => change('register')}>
+                  Create account
+                </button>
+              </p>
+            )
+          )}
+        </div>
+      </section>
+    </main>
+  )
+}
