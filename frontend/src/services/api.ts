@@ -11,7 +11,13 @@ export const api = axios.create({
 export const cache = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: 20000, refetchOnWindowFocus: false } },
 })
-export const socket = io({ autoConnect: false, withCredentials: true })
+export const socket = io({
+  autoConnect: false,
+  withCredentials: true,
+  transports: ['polling'],
+  reconnectionDelay: 1000,
+  reconnectionDelayMax: 3000,
+})
 let refreshing: Promise<any> | undefined
 export function refresh() {
   const rotate = () => api.post('/auth/refresh')
