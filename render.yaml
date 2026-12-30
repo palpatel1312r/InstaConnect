@@ -4,7 +4,6 @@ services:
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
-    dockerCommand: sh -c "node dist/jobs/migrate.js && exec node dist/index.js"
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV

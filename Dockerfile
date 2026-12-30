@@ -19,4 +19,4 @@ RUN mkdir -p backend/uploads && chown node:node backend/uploads
 USER node
 WORKDIR /app/backend
 EXPOSE 4100
-CMD ["node","dist/index.js"]
+CMD ["sh", "-c", "node dist/jobs/migrate.js && exec node dist/index.js"]
