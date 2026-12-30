@@ -24,14 +24,14 @@ services:
       - key: DB_PORT
         value: "3306"
       - key: DB_NAME
-        value: instaconnect
+        value: br3la8thualr1r8im6zd
       - key: DB_USER
         sync: false
       - key: DB_PASSWORD
         sync: false
-      - key: DB_SSL
+      - key: DB_ALLOW_PUBLIC_KEY_RETRIEVAL
         value: "true"
-      - key: DB_SSL_REJECT_UNAUTHORIZED
+      - key: DB_SSL
         value: "false"
       - key: FFMPEG
         value: ffmpeg
