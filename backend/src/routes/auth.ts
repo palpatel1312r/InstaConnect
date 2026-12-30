@@ -92,9 +92,10 @@ r.get('/available', limited, async (req, res) => {
   })
 })
 r.post('/register', limited, async (req, res) => {
-  ensure((await setting('registration')) === 'on', 403, 'Registration closed')
   const b = z.object({ username: handle, email, password, full_name: text(80) }).parse(req.body)
-  const uid = await newUser(b.username, b.full_name, b.email, await bcrypt.hash(b.password, 12))
+  const [reg, pwHash] = await Promise.all([setting('registration'), bcrypt.hash(b.password, 10)])
+  ensure(reg === 'on', 403, 'Registration closed')
+  const uid = await newUser(b.username, b.full_name, b.email, pwHash)
   background(tokenMail(uid, b.email, 'verify'))
   await session(req, res, { id: uid })
 })
@@ -161,7 +162,7 @@ r.post('/forgot-password', limited, async (req, res) => {
 })
 r.post(['/verify', '/reset-password'], limited, async (req, res) => {
   const reset = req.path === '/reset-password'
-  const hash = reset ? await bcrypt.hash(password.parse(req.body.password), 12) : null
+  const hash = reset ? await bcrypt.hash(password.parse(req.body.password), 10) : null
   const uid = await tx(async ({ one, run }) => {
     const purpose = reset ? 'reset' : 'verify'
     const t = await one(
@@ -238,7 +239,7 @@ r.post('/security/:action', limited, async (req, res) => {
   if (a === 'disable') await run('UPDATE users SET totp=NULL,pending_totp=NULL WHERE id=?', [u.id])
   if (a === 'change')
     await run('UPDATE users SET password_hash=? WHERE id=?', [
-      await bcrypt.hash(password.parse(req.body.password), 12),
+      await bcrypt.hash(password.parse(req.body.password), 10),
       u.id,
     ])
   if (a === 'deactivate') await run("UPDATE users SET state='inactive' WHERE id=?", [u.id])

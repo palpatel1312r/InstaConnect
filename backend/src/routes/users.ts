@@ -186,8 +186,7 @@ async function change(req: Request, res: Response) {
           if (result.affectedRows) kind = p.private ? 'requested to follow you' : 'followed you'
         }
       } else {
-        await del('follows')
-        await del('follow_requests')
+        await Promise.all([del('follows'), del('follow_requests')])
       }
     } else if (a === 'accept' || a === 'reject') {
       ensure((await del('follow_requests', to, me)).affectedRows)
