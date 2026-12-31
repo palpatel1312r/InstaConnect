@@ -421,7 +421,10 @@ export function Settings() {
     config = useData<Data>('/auth/config'),
     sessions = useData('/auth/sessions')
   const [action, set] = useState('change'),
-    [setup, show] = useState<Data | null>(null)
+    [setup, show] = useState<Data | null>(null),
+    [otpSent, setOtpSent] = useState(false),
+    [otpCode, setOtpCode] = useState(''),
+    [sendingOtp, setSendingOtp] = useState(false)
   const flags = {
     private: 'Private account',
     social: 'Social notifications',
@@ -563,15 +566,27 @@ export function Settings() {
           onSubmit={async (e) => {
             e.preventDefault()
             const f = e.currentTarget
-            if (
-              ['delete', 'deactivate'].includes(action) &&
-              !confirm(
-                action === 'delete'
-                  ? 'Permanently delete your account and posts?'
-                  : 'Deactivate until your next sign-in?',
-              )
-            )
+            if (action === 'delete') {
+              if (!otpSent) {
+                setSendingOtp(true)
+                const r = await mutate('/auth/delete/otp', {})
+                setSendingOtp(false)
+                if (r) {
+                  setOtpSent(true)
+                  toast.success('6-digit OTP sent to ' + me.email)
+                }
+                return
+              }
+              if (!confirm('Permanently delete your account, posts, and data? This cannot be undone.'))
+                return
+              const r = await mutate('/auth/delete/confirm', { otp: otpCode.trim() })
+              if (r) {
+                toast.success('Account permanently deleted')
+                location.assign('/')
+              }
               return
+            }
+            if (action === 'deactivate' && !confirm('Deactivate until your next sign-in?')) return
             const result = await mutate(
               '/auth/security/' + (setup ? 'enable' : action),
               Object.fromEntries(new FormData(f)),
@@ -581,7 +596,7 @@ export function Settings() {
               show(result)
               return
             }
-            if (action === 'delete' || action === 'deactivate') {
+            if (action === 'deactivate') {
               location.assign('/')
               return
             }
@@ -596,6 +611,8 @@ export function Settings() {
             onChange={(e) => {
               set(e.target.value)
               show(null)
+              setOtpSent(false)
+              setOtpCode('')
             }}
           >
             <option value="change">Change password</option>
@@ -603,33 +620,79 @@ export function Settings() {
               {me.two_factor ? 'Disable' : 'Set up'} two-factor authentication
             </option>
             <option value="deactivate">Deactivate account</option>
-            <option value="delete">Delete account</option>
+            <option value="delete">Delete account permanently (Email OTP)</option>
           </select>
-          <input
-            type="password"
-            name="current"
-            placeholder="Current password"
-            required
-            autoComplete="current-password"
-          />
-          {action === 'change' && (
-            <input
-              type="password"
-              name="password"
-              autoComplete="new-password"
-              minLength={10}
-              placeholder="New password"
-              required
-            />
-          )}
-          {setup && (
+          {action === 'delete' ? (
             <>
-              <QRCodeSVG value={setup.uri} marginSize={3} />
-              <small>{setup.secret}</small>
+              <small>
+                We will send a 6-digit OTP to <b>{me.email}</b> to confirm permanent deletion.
+              </small>
+              {otpSent && (
+                <>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    pattern="\d{6}"
+                    placeholder="Enter 6-digit OTP"
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="link"
+                    disabled={sendingOtp}
+                    onClick={async () => {
+                      setSendingOtp(true)
+                      const r = await mutate('/auth/delete/otp', {})
+                      setSendingOtp(false)
+                      if (r) toast.success('OTP resent to ' + me.email)
+                    }}
+                  >
+                    Resend OTP
+                  </button>
+                </>
+              )}
+              <button className="danger" disabled={sendingOtp}>
+                {sendingOtp
+                  ? 'Sending OTP…'
+                  : otpSent
+                    ? 'Confirm permanent deletion'
+                    : 'Send OTP to email'}
+              </button>
+            </>
+          ) : (
+            <>
+              <input
+                type="password"
+                name="current"
+                placeholder="Current password"
+                required
+                autoComplete="current-password"
+              />
+              {action === 'change' && (
+                <input
+                  type="password"
+                  name="password"
+                  autoComplete="new-password"
+                  minLength={10}
+                  placeholder="New password"
+                  required
+                />
+              )}
+              {setup && (
+                <>
+                  <QRCodeSVG value={setup.uri} marginSize={3} />
+                  <small>{setup.secret}</small>
+                </>
+              )}
+              {(setup || !!me.two_factor) && (
+                <input name="code" placeholder="Authenticator code" required />
+              )}
+              <button className="soft">{setup ? 'Confirm code' : 'Continue'}</button>
             </>
           )}
-          {(setup || !!me.two_factor) && <input name="code" placeholder="Authenticator code" required />}
-          <button className="soft">{setup ? 'Confirm code' : 'Continue'}</button>
         </form>
         <h3>Signed-in devices</h3>
         {sessions.data?.map((d) => (

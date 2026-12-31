@@ -19,7 +19,8 @@ import {
   seal,
   open,
 } from '../middleware/core.js'
-import { pushOn, background, tokenMail, disconnect, io } from '../services/notify.js'
+import { randomInt } from 'node:crypto'
+import { pushOn, background, tokenMail, mail, disconnect, io } from '../services/notify.js'
 const r = Router()
 export default r
 const limited = rateLimit({
@@ -228,6 +229,41 @@ r.delete('/sessions/:id', async (req, res) => {
   ])
   disconnect(req.uid)
   res.json({ ok: true })
+})
+r.post('/delete/otp', limited, async (req, res) => {
+  ensure(env.SMTP_URL, 503, 'Email service (SMTP_URL) is not configured yet')
+  const u = await one('SELECT email,username FROM users WHERE id=?', [req.uid])
+  ensure(u?.email, 404)
+  const otp = String(randomInt(100000, 1000000))
+  await run("DELETE FROM tokens WHERE user_id=? AND purpose='delete'", [req.uid])
+  await run(
+    "INSERT INTO tokens(user_id,token_hash,purpose,expires) VALUES(?,?,'delete',NOW()+INTERVAL 10 MINUTE)",
+    [req.uid, digest(req.uid + ':' + otp)],
+  )
+  await mail(
+    u.email,
+    'Your InstaConnect account deletion OTP',
+    `Hi @${u.username},\n\nYour 6-digit OTP to permanently delete your InstaConnect account is:\n\n${otp}\n\nThis code expires in 10 minutes. If you did not request this, you can safely ignore this email.`,
+  )
+  res.json({ ok: true })
+})
+r.post('/delete/confirm', limited, async (req, res) => {
+  const otp = z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit OTP').parse(req.body.otp)
+  const hash = digest(req.uid + ':' + otp)
+  await tx(async ({ one, run }) => {
+    const t = await one(
+      "SELECT user_id FROM tokens WHERE user_id=? AND token_hash=? AND purpose='delete' AND expires>NOW() FOR UPDATE",
+      [req.uid, hash],
+    )
+    ensure(t, 400, 'Invalid or expired OTP')
+    await run("DELETE FROM tokens WHERE user_id=? AND purpose='delete'", [req.uid])
+    await run('DELETE FROM users WHERE id=?', [req.uid])
+  })
+  disconnect(req.uid)
+  res
+    .clearCookie('access', cookie)
+    .clearCookie('refresh', { ...cookie, path: '/api/auth' })
+    .json({ ok: true })
 })
 r.post('/security/:action', limited, async (req, res) => {
   const u = await one('SELECT * FROM users WHERE id=?', [req.uid])
