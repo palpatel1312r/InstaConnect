@@ -70,16 +70,27 @@ export function Auth() {
     }
   }
   useEffect(() => {
-    if (!config?.google || mode !== 'login' || two) return
+    const showGoogle = mode === 'login' || mode === 'register'
+    if (!config?.google || !showGoogle || two) return
+    const render = () => {
+      if (!google.current || !(window as any).google?.accounts?.id) return
+      const g = (window as any).google.accounts.id
+      g.initialize({ client_id: config.google, callback: (d: any) => googleAuth(d.credential) })
+      google.current.innerHTML = ''
+      g.renderButton(google.current, {
+        size: 'large',
+        width: 280,
+        text: mode === 'register' ? 'signup_with' : 'signin_with',
+      })
+    }
+    if ((window as any).google?.accounts?.id) {
+      render()
+      return
+    }
     const s = document.createElement('script')
     s.src = 'https://accounts.google.com/gsi/client'
     s.async = true
-    s.onload = () => {
-      if (!google.current) return
-      const g = (window as any).google.accounts.id
-      g.initialize({ client_id: config.google, callback: (d: any) => googleAuth(d.credential) })
-      g.renderButton(google.current, { size: 'large', width: 280 })
-    }
+    s.onload = render
     document.head.appendChild(s)
     return () => s.remove()
   }, [config?.google, mode, two])
@@ -221,7 +232,7 @@ export function Auth() {
               <ArrowRight size={18} />
             </button>
           </form>
-          {config?.google && mode === 'login' && !two && <div ref={google} />}
+          {config?.google && (mode === 'login' || mode === 'register') && !two && <div ref={google} />}
           {mode !== 'login' || two ? (
             <button className="link" onClick={() => change('login')}>
               Back to sign in
