@@ -91,9 +91,18 @@ export function Auth() {
       const g = (window as any).google.accounts.id
       g.initialize({ client_id: config.google, callback: (d: any) => googleAuth(d.credential) })
       google.current.innerHTML = ''
+      const isDark =
+        document.documentElement.dataset.theme === 'dark' ||
+        document.documentElement.classList.contains('dark') ||
+        localStorage.getItem('theme') === 'dark' ||
+        window.matchMedia('(prefers-color-scheme: dark)').matches
+      const w = Math.max(240, Math.min(400, Math.floor(google.current.parentElement?.clientWidth || 320)))
       g.renderButton(google.current, {
         size: 'large',
-        width: 280,
+        width: w,
+        shape: 'pill',
+        theme: isDark ? 'filled_black' : 'outline',
+        logo_alignment: 'center',
         text: mode === 'register' ? 'signup_with' : 'signin_with',
       })
     }
@@ -270,7 +279,34 @@ export function Auth() {
             </button>
           </form>
           {config?.google && (mode === 'login' || mode === 'register') && !two && !pickUser && (
-            <div ref={google} />
+            <div className="stack" style={{ gap: 12, width: '100%' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                  width: '100%',
+                  opacity: 0.55,
+                  fontSize: 13,
+                }}
+              >
+                <span style={{ height: 1, flex: 1, background: 'currentColor', opacity: 0.35 }} />
+                <span>or</span>
+                <span style={{ height: 1, flex: 1, background: 'currentColor', opacity: 0.35 }} />
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'center',
+                  width: '100%',
+                  borderRadius: 999,
+                  overflow: 'hidden',
+                  colorScheme: 'normal',
+                }}
+              >
+                <div ref={google} style={{ display: 'flex', justifyContent: 'center', width: '100%' }} />
+              </div>
+            </div>
           )}
           {mode !== 'login' || two || pickUser ? (
             <button className="link" onClick={() => change('login')}>
