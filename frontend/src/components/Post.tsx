@@ -11,8 +11,11 @@ import {
   Link as LinkIcon,
   Flag,
 } from 'lucide-react'
+import toast from 'react-hot-toast'
 import {
   api,
+  cache,
+  message,
   useData,
   Data,
   profile,
@@ -25,13 +28,32 @@ import {
 } from '../services/api'
 import { useApp } from '../context/app'
 import { Avatar, Caption, Carousel, Follow, Icon, Modal, More, Name, State, Video } from './ui'
-function Comments({ p }: { p: Data }) {
+function Comments({ p, onAdded }: { p: Data; onAdded?: (delta: number) => void }) {
+  const { me } = useApp()
   const path = '/posts/' + p.id + '/comments'
   const [reply, set] = useState<Data | null>(null),
     [body, type] = useState(''),
     [offset, next] = useState(0)
-  const q = useData(path + '?offset=' + offset),
+  const key = path + '?offset=' + offset
+  const q = useData(key),
     input = useRef<HTMLInputElement>(null)
+  async function likeComment(c: Data) {
+    const prev = cache.getQueryData<Data[]>([key])
+    const wasLiked = !!c.liked
+    cache.setQueryData<Data[]>([key], (list = []) =>
+      list.map((x) =>
+        x.id === c.id
+          ? { ...x, liked: wasLiked ? 0 : 1, likes: Math.max(0, Number(x.likes || 0) + (wasLiked ? -1 : 1)) }
+          : x,
+      ),
+    )
+    try {
+      await api.post('/posts/comments/' + c.id + '/like')
+    } catch (e) {
+      cache.setQueryData([key], prev)
+      toast.error(message(e))
+    }
+  }
   return (
     <div className="stack">
       <div className="comments">
@@ -62,7 +84,7 @@ function Comments({ p }: { p: Data }) {
               <button
                 className="row"
                 aria-label="Like comment"
-                onClick={() => mutate('/posts/comments/' + c.id + '/like')}
+                onClick={() => void likeComment(c)}
               >
                 <Heart size={16} fill={c.liked ? '#ef4969' : 'none'} />
                 {c.likes || ''}
@@ -80,9 +102,37 @@ function Comments({ p }: { p: Data }) {
         className="row"
         onSubmit={async (e) => {
           e.preventDefault()
-          if (await mutate(path, { body, parent_id: reply?.id })) {
-            type('')
-            set(null)
+          const text = body.trim()
+          if (!text) return
+          const parentId = reply?.id || null
+          const tempId = -Date.now()
+          const prev = cache.getQueryData<Data[]>([key])
+          type('')
+          set(null)
+          onAdded?.(1)
+          cache.setQueryData<Data[]>([key], (list = []) => [
+            ...list,
+            {
+              id: tempId,
+              post_id: p.id,
+              user_id: me.id,
+              username: me.username,
+              avatar: me.avatar,
+              body: text,
+              parent_id: parentId,
+              likes: 0,
+              liked: 0,
+              created_at: new Date().toISOString(),
+            },
+          ])
+          try {
+            await api.post(path, { body: text, parent_id: parentId })
+            void cache.invalidateQueries({ queryKey: [key] })
+          } catch (err) {
+            cache.setQueryData([key], prev)
+            onAdded?.(-1)
+            type(text)
+            toast.error(message(err))
           }
         }}
       >
@@ -116,7 +166,17 @@ export function Post({
     link = '/post/' + p.id,
     navigate = useNavigate()
   const [dialog, set] = useState(''),
-    [active, activate] = useState(false)
+    [active, activate] = useState(false),
+    [liked, setLiked] = useState(!!p.liked),
+    [likeCount, setLikeCount] = useState(Number(p.likes || 0)),
+    [saved, setSaved] = useState(!!p.saved),
+    [commentCount, setCommentCount] = useState(Number(p.comments || 0))
+  useEffect(() => {
+    setLiked(!!p.liked)
+    setLikeCount(Number(p.likes || 0))
+    setSaved(!!p.saved)
+    setCommentCount(Number(p.comments || 0))
+  }, [p.id, p.liked, p.likes, p.saved, p.comments])
   const el = useRef<HTMLElement>(null),
     seen = useRef(false)
   const inbox = useData('/messages/conversations', dialog === 'Share')
@@ -135,6 +195,28 @@ export function Post({
     return () => ob.disconnect()
   }, [url])
   const action = (a: string, data = {}, note?: string) => mutate(url + '/' + a, data, 'POST', note)
+  async function toggleLike() {
+    const next = !liked
+    setLiked(next)
+    setLikeCount((n) => Math.max(0, n + (next ? 1 : -1)))
+    try {
+      await api.post(url + '/like')
+    } catch (e) {
+      setLiked(!next)
+      setLikeCount((n) => Math.max(0, n + (next ? -1 : 1)))
+      toast.error(message(e))
+    }
+  }
+  async function toggleSave() {
+    const next = !saved
+    setSaved(next)
+    try {
+      await api.post(url + '/save')
+    } catch (e) {
+      setSaved(!next)
+      toast.error(message(e))
+    }
+  }
   const header = (
     <div className="row">
       <Link to={profile(p)}>
@@ -163,20 +245,20 @@ export function Post({
   )
   const actions = (
     <div className={'actions ' + (reel ? 'vertical' : 'row')}>
-      <Icon label={p.liked ? 'Unlike' : 'Like'} onClick={() => action('like')}>
-        <Heart fill={p.liked ? '#f04e67' : 'none'} color={p.liked ? '#f04e67' : undefined} />
-        {p.likes || ''}
+      <Icon label={liked ? 'Unlike' : 'Like'} onClick={() => void toggleLike()}>
+        <Heart fill={liked ? '#f04e67' : 'none'} color={liked ? '#f04e67' : undefined} />
+        {likeCount || ''}
       </Icon>
       <Icon label="Comments" onClick={() => set('Comments')}>
         <MessageCircle />
-        {p.comments || ''}
+        {commentCount || ''}
       </Icon>
       <Icon label="Share" onClick={() => set('Share')}>
         <Send />
       </Icon>
       <span className="flex-1" />
-      <Icon label={p.saved ? 'Unsave' : 'Save'} onClick={() => action('save')}>
-        <Bookmark fill={p.saved ? 'currentColor' : 'none'} />
+      <Icon label={saved ? 'Unsave' : 'Save'} onClick={() => void toggleSave()}>
+        <Bookmark fill={saved ? 'currentColor' : 'none'} />
       </Icon>
       {reel && (
         <Icon label="Options" onClick={() => set('Options')}>
@@ -236,11 +318,11 @@ export function Post({
             {actions}
             {caption}
             {detail ? (
-              <Comments p={p} />
+              <Comments p={p} onAdded={(d) => setCommentCount((n) => Math.max(0, n + d))} />
             ) : (
               <button className="muted mt-2 text-sm" onClick={() => set('Comments')}>
-                {p.comments
-                  ? 'View ' + p.comments + ' comment' + (p.comments === 1 ? '' : 's')
+                {commentCount
+                  ? 'View ' + commentCount + ' comment' + (commentCount === 1 ? '' : 's')
                   : 'Add a comment…'}
               </button>
             )}
@@ -250,7 +332,7 @@ export function Post({
       {dialog && (
         <Modal title={dialog} close={() => set('')}>
           {dialog === 'Comments' ? (
-            <Comments p={p} />
+            <Comments p={p} onAdded={(d) => setCommentCount((n) => Math.max(0, n + d))} />
           ) : dialog === 'Share' ? (
             <div className="stack">
               <button
