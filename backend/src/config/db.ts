@@ -13,9 +13,6 @@ export const config = {
   database: env.DB_NAME,
   timezone: 'Z',
   charset: 'utf8mb4',
-  connectionLimit: Number(env.DB_CONNECTION_LIMIT || 2),
-  maxIdle: 1,
-  idleTimeout: 10000,
   ...(!production || env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL === 'true'
     ? { allowPublicKeyRetrieval: true }
     : {}),
@@ -23,7 +20,12 @@ export const config = {
     ? { ssl: { rejectUnauthorized: env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' } }
     : {}),
 }
-export const db = mysql.createPool(config)
+export const db = mysql.createPool({
+  ...config,
+  connectionLimit: Number(env.DB_CONNECTION_LIMIT || 2),
+  maxIdle: 1,
+  idleTimeout: 10000,
+})
 db.pool.on('connection', (c) => c.query("SET time_zone='+00:00'"))
 export type Row = Record<string, any>
 export function queries(c: PoolConnection | typeof db) {

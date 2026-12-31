@@ -29,3 +29,5 @@ try {
 } finally {
   await c.end()
 }
+console.log('Migrations up to date')
+process.exit(0)
