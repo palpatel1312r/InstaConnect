@@ -13,7 +13,9 @@ export const config = {
   database: env.DB_NAME,
   timezone: 'Z',
   charset: 'utf8mb4',
-  connectionLimit: 16,
+  connectionLimit: Number(env.DB_CONNECTION_LIMIT || 2),
+  maxIdle: 1,
+  idleTimeout: 10000,
   ...(!production || env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL === 'true'
     ? { allowPublicKeyRetrieval: true }
     : {}),

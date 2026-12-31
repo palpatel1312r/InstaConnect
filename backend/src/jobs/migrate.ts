@@ -1,7 +1,18 @@
 import mysql from 'mysql2/promise'
 import { readdir, readFile } from 'node:fs/promises'
 import { config } from '../config/db.js'
-const c = await mysql.createConnection({ ...config, multipleStatements: true })
+async function connect() {
+  for (let i = 0; i < 6; i++) {
+    try {
+      return await mysql.createConnection({ ...config, multipleStatements: true })
+    } catch (e: any) {
+      if (e?.code !== 'ER_USER_LIMIT_REACHED' || i === 5) throw e
+      await new Promise((r) => setTimeout(r, 2000))
+    }
+  }
+  throw new Error('Could not connect to database')
+}
+const c = await connect()
 try {
   if ((await c.query<any>("SELECT GET_LOCK('instaconnect_migrate',30) acquired"))[0][0].acquired !== 1)
     throw new Error('Migration lock timeout')
