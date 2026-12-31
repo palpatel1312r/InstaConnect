@@ -233,7 +233,7 @@ r.delete('/sessions/:id', async (req, res) => {
   res.json({ ok: true })
 })
 r.post('/delete/otp', limited, async (req, res) => {
-  ensure(env.SMTP_URL, 503, 'Email service (SMTP_URL) is not configured yet')
+  ensure(env.BREVO_API_KEY || env.SMTP_URL, 503, 'Email service is not configured yet')
   const u = await one('SELECT email,username FROM users WHERE id=?', [req.uid])
   ensure(u?.email, 404)
   const otp = String(randomInt(100000, 1000000))

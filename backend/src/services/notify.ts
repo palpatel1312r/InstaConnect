@@ -26,6 +26,30 @@ export const pushOn = !!(env.VAPID_PUBLIC && env.VAPID_PRIVATE)
 if (pushOn) push.setVapidDetails(env.VAPID_CONTACT!, env.VAPID_PUBLIC!, env.VAPID_PRIVATE!)
 export async function mail(to: string, subject: string, body: string) {
   if ((await setting('email')) === 'off') return
+  if (env.BREVO_API_KEY) {
+    const match = (env.MAIL_FROM || '').match(/^(.*)<([^>]+)>$/)
+    const sender = match
+      ? { name: match[1].trim() || 'InstaConnect', email: match[2].trim() }
+      : { name: 'InstaConnect', email: env.MAIL_FROM || 'palpatel1312r@gmail.com' }
+    const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': env.BREVO_API_KEY,
+        'Content-Type': 'application/json',
+        accept: 'application/json',
+      },
+      body: JSON.stringify({
+        sender,
+        to: [{ email: to }],
+        subject,
+        textContent: body,
+      }),
+    })
+    if (!r.ok) {
+      log.error({ status: r.status, body: await r.text().catch(() => '') }, 'Brevo mail failed')
+    }
+    return
+  }
   if (transport) await transport.sendMail({ from: env.MAIL_FROM, to, subject, text: body })
   else if (!production) console.log('Local mail:', subject, body)
 }
