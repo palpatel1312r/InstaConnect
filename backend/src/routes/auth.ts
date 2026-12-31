@@ -142,8 +142,10 @@ r.post('/google', limited, async (req, res) => {
         return
       }
       const chosen = handle.parse(raw)
+      const rawPw = typeof req.body.password === 'string' ? req.body.password : ''
+      const pwHash = rawPw ? await bcrypt.hash(password.parse(rawPw), 10) : null
       u = {
-        id: await newUser(chosen, (g.name || 'Member').slice(0, 80), g.email, null, g.sub),
+        id: await newUser(chosen, (g.name || 'Member').slice(0, 80), g.email, pwHash, g.sub),
       }
     }
   }

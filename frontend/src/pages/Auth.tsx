@@ -33,6 +33,7 @@ export function Auth() {
     [two, setTwo] = useState(false),
     [pickUser, setPickUser] = useState(false),
     [googleUser, setGoogleUser] = useState(''),
+    [googlePw, setGooglePw] = useState(''),
     [credential, setCredential] = useState(''),
     [available, check] = useState(''),
     [info, setInfo] = useState('')
@@ -55,18 +56,20 @@ export function Auth() {
     setTwo(false)
     setPickUser(false)
     setGoogleUser('')
+    setGooglePw('')
     setCredential('')
   }
   const success = async () => {
     await invalidate('/auth/me')
     if (!cache.getQueryData(['/auth/me'])) location.assign('/')
   }
-  async function googleAuth(token: string, pin = '', chosen?: string) {
+  async function googleAuth(token: string, pin = '', chosen?: string, pw?: string) {
     try {
       const r = await api.post('/auth/google', {
         credential: token,
         code: pin,
         ...(chosen ? { username: chosen } : {}),
+        ...(pw ? { password: pw } : {}),
       })
       if (r.data?.chooseUsername) {
         setCredential(token)
@@ -214,7 +217,12 @@ export function Auth() {
               credential
                 ? (e) => {
                     e.preventDefault()
-                    void googleAuth(credential, code, pickUser ? googleUser : undefined)
+                    void googleAuth(
+                      credential,
+                      code,
+                      pickUser ? googleUser : undefined,
+                      pickUser ? googlePw : undefined,
+                    )
                   }
                 : submit
             }
@@ -235,6 +243,27 @@ export function Auth() {
                   </div>
                 </label>
                 {available && <small>{available}</small>}
+                <label className="field">
+                  <span>Password (optional)</span>
+                  <div className="control">
+                    <input
+                      type={show ? 'text' : 'password'}
+                      placeholder="Optional — at least 10 characters"
+                      minLength={10}
+                      autoComplete="new-password"
+                      value={googlePw}
+                      onChange={(e) => setGooglePw(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="eye"
+                      onClick={() => setShow(!show)}
+                      aria-label={show ? 'Hide password' : 'Show password'}
+                    >
+                      {show ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  </div>
+                </label>
               </>
             )}
             {mode === 'register' && !pickUser && (
