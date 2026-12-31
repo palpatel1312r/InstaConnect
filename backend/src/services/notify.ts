@@ -14,7 +14,14 @@ export function disconnect(uid: number) {
 export function signal(uid: number, type: string, data: any = {}) {
   io?.to(room(uid)).emit(type, data)
 }
-const transport = env.SMTP_URL ? nodemailer.createTransport(env.SMTP_URL) : null
+const transport = env.SMTP_URL
+  ? nodemailer.createTransport({
+      url: env.SMTP_URL,
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 15000,
+    })
+  : null
 export const pushOn = !!(env.VAPID_PUBLIC && env.VAPID_PRIVATE)
 if (pushOn) push.setVapidDetails(env.VAPID_CONTACT!, env.VAPID_PUBLIC!, env.VAPID_PRIVATE!)
 export async function mail(to: string, subject: string, body: string) {

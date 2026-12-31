@@ -211,7 +211,7 @@ r.get('/me', async (req, res) => {
 })
 r.post('/resend', limited, async (req, res) => {
   const u = await one('SELECT email FROM users WHERE id=?', [req.uid])
-  await tokenMail(req.uid, u!.email, 'verify')
+  background(tokenMail(req.uid, u!.email, 'verify'))
   res.json({ ok: true })
 })
 r.get('/sessions', async (req, res) => {
@@ -240,10 +240,12 @@ r.post('/delete/otp', limited, async (req, res) => {
     "INSERT INTO tokens(user_id,token_hash,purpose,expires) VALUES(?,?,'delete',NOW()+INTERVAL 10 MINUTE)",
     [req.uid, digest(req.uid + ':' + otp)],
   )
-  await mail(
-    u.email,
-    'Your InstaConnect account deletion OTP',
-    `Hi @${u.username},\n\nYour 6-digit OTP to permanently delete your InstaConnect account is:\n\n${otp}\n\nThis code expires in 10 minutes. If you did not request this, you can safely ignore this email.`,
+  background(
+    mail(
+      u.email,
+      'Your InstaConnect account deletion OTP',
+      `Hi @${u.username},\n\nYour 6-digit OTP to permanently delete your InstaConnect account is:\n\n${otp}\n\nThis code expires in 10 minutes. If you did not request this, you can safely ignore this email.`,
+    ),
   )
   res.json({ ok: true })
 })
