@@ -31,6 +31,8 @@ export function Auth() {
   )
   const [show, setShow] = useState(false),
     [two, setTwo] = useState(false),
+    [pickUser, setPickUser] = useState(false),
+    [googleUser, setGoogleUser] = useState(''),
     [credential, setCredential] = useState(''),
     [available, check] = useState(''),
     [info, setInfo] = useState('')
@@ -51,15 +53,27 @@ export function Auth() {
     setMode(m)
     setInfo('')
     setTwo(false)
+    setPickUser(false)
+    setGoogleUser('')
     setCredential('')
   }
   const success = async () => {
     await invalidate('/auth/me')
     if (!cache.getQueryData(['/auth/me'])) location.assign('/')
   }
-  async function googleAuth(token: string, pin = '') {
+  async function googleAuth(token: string, pin = '', chosen?: string) {
     try {
-      await api.post('/auth/google', { credential: token, code: pin })
+      const r = await api.post('/auth/google', {
+        credential: token,
+        code: pin,
+        ...(chosen ? { username: chosen } : {}),
+      })
+      if (r.data?.chooseUsername) {
+        setCredential(token)
+        setPickUser(true)
+        setGoogleUser(r.data.suggestion || '')
+        return
+      }
       await success()
     } catch (e) {
       if (message(e).includes('authenticator')) {
@@ -71,7 +85,7 @@ export function Auth() {
   }
   useEffect(() => {
     const showGoogle = mode === 'login' || mode === 'register'
-    if (!config?.google || !showGoogle || two) return
+    if (!config?.google || !showGoogle || two || pickUser) return
     const render = () => {
       if (!google.current || !(window as any).google?.accounts?.id) return
       const g = (window as any).google.accounts.id
@@ -93,19 +107,20 @@ export function Auth() {
     s.onload = render
     document.head.appendChild(s)
     return () => s.remove()
-  }, [config?.google, mode, two])
+  }, [config?.google, mode, two, pickUser])
   useEffect(() => {
     check('')
-    if (mode !== 'register' || !user || !/^\w{3,30}$/.test(user)) return
+    const activeUser = pickUser ? googleUser : mode === 'register' ? user : ''
+    if (!activeUser || !/^\w{3,30}$/.test(activeUser)) return
     const timer = setTimeout(
       () =>
-        get('/auth/available?username=' + user)
+        get('/auth/available?username=' + encodeURIComponent(activeUser))
           .then((x) => check(x.available ? 'Username available' : 'Already taken'))
           .catch(() => {}),
       450,
     )
     return () => clearTimeout(timer)
-  }, [user, mode])
+  }, [user, googleUser, mode, pickUser])
   const titles = {
     login: 'Welcome back',
     register: 'Create your account',
@@ -179,8 +194,9 @@ export function Auth() {
         <div className="stack">
           <Brand />
           <div>
-            <h1>{two ? 'Two-step verification' : titles[mode]}</h1>
-            {mode === 'login' && !two && <p>Sign in to see what’s new.</p>}
+            <h1>{two ? 'Two-step verification' : pickUser ? 'Choose a username' : titles[mode]}</h1>
+            {mode === 'login' && !two && !pickUser && <p>Sign in to see what’s new.</p>}
+            {pickUser && <p>Pick your username to finish creating your account.</p>}
             {info && <p className="link">{info}</p>}
           </div>
           <form
@@ -189,12 +205,30 @@ export function Auth() {
               credential
                 ? (e) => {
                     e.preventDefault()
-                    void googleAuth(credential, code)
+                    void googleAuth(credential, code, pickUser ? googleUser : undefined)
                   }
                 : submit
             }
           >
-            {mode === 'register' && (
+            {pickUser && (
+              <>
+                <label className="field">
+                  <span>Username</span>
+                  <div className="control">
+                    <input
+                      type="text"
+                      placeholder="Choose a username"
+                      value={googleUser}
+                      onChange={(e) => setGoogleUser(e.target.value)}
+                      autoFocus
+                      required
+                    />
+                  </div>
+                </label>
+                {available && <small>{available}</small>}
+              </>
+            )}
+            {mode === 'register' && !pickUser && (
               <>
                 {field('full_name', 'Full name', 'text', 'Enter your full name')}
                 {field('username', 'Username', 'text', 'Choose a username')}
@@ -205,6 +239,7 @@ export function Auth() {
               !credential &&
               field('login', 'Email or username', 'text', 'Enter email or username')}
             {(mode === 'register' || mode === 'forgot-password') &&
+              !pickUser &&
               field('email', 'Email', 'email', 'Enter your email')}
             {mode !== 'forgot-password' &&
               mode !== 'verify' &&
@@ -216,7 +251,7 @@ export function Auth() {
                 mode === 'login' ? 'Enter your password' : 'At least 10 characters',
               )}
             {two && field('code', 'Authenticator code', 'text', 'Enter 6-digit code')}
-            {mode === 'login' && !two && (
+            {mode === 'login' && !two && !pickUser && (
               <button type="button" className="link self-end" onClick={() => change('forgot-password')}>
                 Forgot password?
               </button>
@@ -224,16 +259,20 @@ export function Auth() {
             <button className="primary" disabled={isSubmitting}>
               {isSubmitting
                 ? 'Please wait…'
-                : mode === 'login'
-                  ? 'Sign in'
-                  : mode === 'forgot-password'
-                    ? 'Send reset link'
-                    : titles[mode]}
+                : pickUser
+                  ? 'Continue'
+                  : mode === 'login'
+                    ? 'Sign in'
+                    : mode === 'forgot-password'
+                      ? 'Send reset link'
+                      : titles[mode]}
               <ArrowRight size={18} />
             </button>
           </form>
-          {config?.google && (mode === 'login' || mode === 'register') && !two && <div ref={google} />}
-          {mode !== 'login' || two ? (
+          {config?.google && (mode === 'login' || mode === 'register') && !two && !pickUser && (
+            <div ref={google} />
+          )}
+          {mode !== 'login' || two || pickUser ? (
             <button className="link" onClick={() => change('login')}>
               Back to sign in
             </button>

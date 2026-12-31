@@ -124,14 +124,25 @@ r.post('/google', limited, async (req, res) => {
       u = { ...byEmail, google_id: g.sub }
     } else {
       ensure((await setting('registration')) === 'on', 403)
+      const raw = String(req.body.username || '').trim()
+      if (!raw) {
+        const base = String(g.name || g.email.split('@')[0] || 'member')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '_')
+          .replace(/^_+|_+$/g, '')
+          .slice(0, 24)
+        const suggestion = base.length >= 3 ? base : 'member_' + random().slice(0, 6)
+        res.json({
+          chooseUsername: true,
+          suggestion,
+          name: (g.name || 'Member').slice(0, 80),
+          email: g.email,
+        })
+        return
+      }
+      const chosen = handle.parse(raw)
       u = {
-        id: await newUser(
-          'member_' + random().slice(0, 12),
-          (g.name || 'Member').slice(0, 80),
-          g.email,
-          null,
-          g.sub,
-        ),
+        id: await newUser(chosen, (g.name || 'Member').slice(0, 80), g.email, null, g.sub),
       }
     }
   }
