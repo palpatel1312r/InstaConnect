@@ -118,15 +118,21 @@ r.post('/google', limited, async (req, res) => {
   ensure(g?.email_verified && g.email, 401)
   let u = await one('SELECT * FROM users WHERE google_id=?', [g.sub])
   if (!u) {
-    ensure((await setting('registration')) === 'on', 403)
-    u = {
-      id: await newUser(
-        'member_' + random().slice(0, 12),
-        (g.name || 'Member').slice(0, 80),
-        g.email,
-        null,
-        g.sub,
-      ),
+    const byEmail = await one('SELECT * FROM users WHERE email=?', [g.email])
+    if (byEmail) {
+      await run('UPDATE users SET google_id=?, email_verified=1 WHERE id=?', [g.sub, byEmail.id])
+      u = { ...byEmail, google_id: g.sub }
+    } else {
+      ensure((await setting('registration')) === 'on', 403)
+      u = {
+        id: await newUser(
+          'member_' + random().slice(0, 12),
+          (g.name || 'Member').slice(0, 80),
+          g.email,
+          null,
+          g.sub,
+        ),
+      }
     }
   }
   await session(req, res, u)
