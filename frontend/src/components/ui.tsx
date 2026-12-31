@@ -11,6 +11,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react'
+import toast from 'react-hot-toast'
 import { Data, media, mutate, profile, message, useList, api } from '../services/api'
 import { useApp } from '../context/app'
 export function Brand() {
@@ -115,14 +116,43 @@ export function State({ q, empty = 'Nothing here yet' }: { q: any; empty?: strin
   )
 }
 export function Follow({ u }: { u: Data }) {
-  const { me } = useApp(),
-    on = u.following || u.requested
+  const { me } = useApp()
+  const [following, setFollowing] = useState(!!u.following)
+  const [requested, setRequested] = useState(!!u.requested)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    setFollowing(!!u.following)
+    setRequested(!!u.requested)
+  }, [u.id, u.following, u.requested])
+  const on = following || requested
+  async function toggle() {
+    if (busy) return
+    const prevF = following
+    const prevR = requested
+    if (on) {
+      setFollowing(false)
+      setRequested(false)
+    } else {
+      if (u.private) setRequested(true)
+      else setFollowing(true)
+    }
+    setBusy(true)
+    try {
+      await api.request({ url: '/users/' + u.id + '/follow', method: on ? 'DELETE' : 'POST' })
+    } catch (e) {
+      setFollowing(prevF)
+      setRequested(prevR)
+      toast.error(message(e))
+    } finally {
+      setBusy(false)
+    }
+  }
   return me.id === u.id ? null : (
     <button
       className={on ? 'soft small' : 'link small'}
-      onClick={() => mutate('/users/' + u.id + '/follow', {}, on ? 'DELETE' : 'POST')}
+      onClick={() => void toggle()}
     >
-      {u.following ? 'Following' : u.requested ? 'Requested' : 'Follow'}
+      {following ? 'Following' : requested ? 'Requested' : 'Follow'}
     </button>
   )
 }
