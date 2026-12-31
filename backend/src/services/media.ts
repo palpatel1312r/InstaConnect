@@ -6,11 +6,13 @@ import { join, resolve } from 'node:path'
 import { mkdtemp, readFile, readdir, rm, writeFile, mkdir } from 'node:fs/promises'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { Readable } from 'node:stream'
 import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
 import type { RequestHandler } from 'express'
 import { env, setting } from '../config/db.js'
 import { ensure } from '../middleware/core.js'
 import { canRead } from './access.js'
+import { driveEnabled, driveUpload, driveStream, driveRead } from './gdrive.js'
 const exec = promisify(execFile)
 const dest = resolve('uploads')
 const bucket = env.S3_BUCKET
@@ -30,7 +32,8 @@ const types: Record<string, string> = {
 }
 const type = (name: string) => types[name.split('.').pop()!]
 export async function store(name: string, body: Buffer) {
-  if (s3)
+  if (driveEnabled) await driveUpload(name, body, type(name) || 'application/octet-stream')
+  else if (s3)
     await s3.send(
       new PutObjectCommand({ Bucket: bucket, Key: name, Body: body, ContentType: type(name) }),
     )
@@ -189,12 +192,25 @@ export const media: RequestHandler = async (req, res) => {
       (await canRead(req.uid, file, !!req.role)),
   )
   res.set({ 'Content-Type': type(file), 'Cache-Control': 'private, no-store', 'Accept-Ranges': 'bytes' })
+  const range = req.get('range')
+  ensure(!range || /^bytes=\d+-\d*$/.test(range), 416)
+  if (driveEnabled) {
+    const d = await driveStream(file, range)
+    if (d && d.body) {
+      if (d.status === 206 && d.contentRange) res.status(206).set('Content-Range', d.contentRange)
+      if (d.contentLength) res.set('Content-Length', d.contentLength)
+      Readable.fromWeb(d.body as any).pipe(res)
+      return
+    }
+    if (!s3) {
+      res.status(404).end()
+      return
+    }
+  }
   if (!s3) {
     res.sendFile(file, { root: dest, cacheControl: false })
     return
   }
-  const range = req.get('range')
-  ensure(!range || /^bytes=\d+-\d*$/.test(range), 416)
   const o = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: file, Range: range }))
   if (o.ContentRange) res.status(206).set('Content-Range', o.ContentRange)
   res.set('Content-Length', String(o.ContentLength))
@@ -202,13 +218,17 @@ export const media: RequestHandler = async (req, res) => {
 }
 export async function duplicate(file: string) {
   const next = randomUUID() + '.' + file.split('.').pop()
-  const body = s3
-    ? Buffer.from(
-        await (
-          await s3.send(new GetObjectCommand({ Bucket: bucket, Key: file }))
-        ).Body!.transformToByteArray(),
-      )
-    : await readFile(join(dest, file))
+  let body: Buffer | null = null
+  if (driveEnabled) body = await driveRead(file)
+  if (!body) {
+    body = s3
+      ? Buffer.from(
+          await (
+            await s3.send(new GetObjectCommand({ Bucket: bucket, Key: file }))
+          ).Body!.transformToByteArray(),
+        )
+      : await readFile(join(dest, file))
+  }
   await store(next, body)
   return next
 }
