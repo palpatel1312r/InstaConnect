@@ -89,6 +89,12 @@ await one('SELECT 1 FROM users LIMIT 1')
 await initSockets(server)
 const maintenance = setInterval(() => {
   background(run('DELETE FROM tokens WHERE expires<NOW()'))
+  background(
+    run(
+      'DELETE FROM stories WHERE expires<=NOW() AND NOT EXISTS(SELECT 1 FROM story_highlight_items h WHERE h.story_id=stories.id) LIMIT 100',
+    ),
+  )
+  background(run('DELETE FROM notes WHERE expires<=NOW() LIMIT 100'))
   background(run('DELETE FROM posts WHERE deleted_at<NOW()-INTERVAL 30 DAY LIMIT 100'))
   background(run('DELETE FROM user_devices WHERE created_at<NOW()-INTERVAL 40 DAY LIMIT 200'))
   background(

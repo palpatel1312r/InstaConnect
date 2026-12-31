@@ -294,7 +294,7 @@ r.get('/:id/comments', async (req, res) => {
 r.post('/:id/comments', async (req, res) => {
   const me = req.uid,
     p = await getPost(me, id.parse(req.params.id)),
-    b = z.object({ body: text(1600), parent_id: id.optional() }).parse(req.body)
+    b = z.object({ body: text(1600), parent_id: id.nullish() }).parse(req.body)
   const parent =
     b.parent_id &&
     (await one(

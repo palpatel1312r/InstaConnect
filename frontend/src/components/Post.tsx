@@ -126,7 +126,7 @@ function Comments({ p, onAdded }: { p: Data; onAdded?: (delta: number) => void }
             },
           ])
           try {
-            await api.post(path, { body: text, parent_id: parentId })
+            await api.post(path, { body: text, ...(parentId ? { parent_id: parentId } : {}) })
             void cache.invalidateQueries({ queryKey: [key] })
           } catch (err) {
             cache.setQueryData([key], prev)
