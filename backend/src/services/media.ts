@@ -191,7 +191,11 @@ export const media: RequestHandler = async (req, res) => {
     /^[0-9a-f-]{36}(_[a-z0-9]+)?\.(webp|mp4|m4a|ts|m3u8)$/.test(file) &&
       (await canRead(req.uid, file, !!req.role)),
   )
-  res.set({ 'Content-Type': type(file), 'Cache-Control': 'private, no-store', 'Accept-Ranges': 'bytes' })
+  res.set({
+    'Content-Type': type(file),
+    'Cache-Control': 'private, max-age=86400, immutable',
+    'Accept-Ranges': 'bytes',
+  })
   const range = req.get('range')
   ensure(!range || /^bytes=\d+-\d*$/.test(range), 416)
   if (driveEnabled) {

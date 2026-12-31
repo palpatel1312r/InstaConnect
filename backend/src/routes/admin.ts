@@ -1,7 +1,7 @@
 import { clearCatalog } from '../services/catalog.js'
 import { Router } from 'express'
 import { z } from 'zod'
-import { one, rows, run, tx, env, logAction } from '../config/db.js'
+import { one, rows, run, tx, env, logAction, clearSettingCache } from '../config/db.js'
 import { id, text, page, ensure } from '../middleware/core.js'
 import { disconnect, pushOn } from '../services/notify.js'
 const r = Router()
@@ -127,11 +127,14 @@ r.post('/action', async (req, res) => {
     if (a === 'category')
       await q.run('INSERT INTO categories(name) VALUES(?)', [text(60).parse(b.value)])
     if (a === 'remove_category') await q.run('DELETE FROM categories WHERE id=?', [uid])
-    if (a === 'setting')
+    if (a === 'setting') {
+      const name = text(80).parse(b.name)
       await q.run('UPDATE platform_settings SET setting=? WHERE name=?', [
-        b.name === 'guidelines' ? text(500).parse(b.value) : z.enum(['on', 'off']).parse(b.value),
-        text(80).parse(b.name),
+        name === 'guidelines' ? text(500).parse(b.value) : z.enum(['on', 'off']).parse(b.value),
+        name,
       ])
+      clearSettingCache(name)
+    }
     if (a === 'state' || a === 'role')
       ensure(uid !== req.uid, 403, 'Cannot change your own role or state')
     if (a === 'verify') await q.run('UPDATE users SET verified=NOT verified WHERE id=?', [uid])

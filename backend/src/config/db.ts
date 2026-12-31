@@ -24,7 +24,7 @@ export const db = mysql.createPool({
   ...config,
   connectionLimit: Number(env.DB_CONNECTION_LIMIT || 2),
   maxIdle: 1,
-  idleTimeout: 10000,
+  idleTimeout: 60000,
 })
 db.pool.on('connection', (c) => c.query("SET time_zone='+00:00'"))
 export type Row = Record<string, any>
@@ -55,8 +55,17 @@ export async function tx<T>(fn: (q: ReturnType<typeof queries>) => Promise<T>) {
     c.release()
   }
 }
+const settingCache = new Map<string, { value: any; exp: number }>()
+export function clearSettingCache(name?: string) {
+  if (name) settingCache.delete(name)
+  else settingCache.clear()
+}
 export async function setting(name: string) {
-  return (await one('SELECT setting FROM platform_settings WHERE name=?', [name]))?.setting
+  const hit = settingCache.get(name)
+  if (hit && hit.exp > Date.now()) return hit.value
+  const value = (await one('SELECT setting FROM platform_settings WHERE name=?', [name]))?.setting
+  settingCache.set(name, { value, exp: Date.now() + 60000 })
+  return value
 }
 export async function logAction(id: number, action: string, target = '') {
   await run('INSERT INTO user_activity_logs(user_id,action,target) VALUES(?,?,?)', [
