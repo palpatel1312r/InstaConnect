@@ -124,6 +124,11 @@ r.post('/google', limited, async (req, res) => {
       await run('UPDATE users SET google_id=?, email_verified=1 WHERE id=?', [g.sub, byEmail.id])
       u = { ...byEmail, google_id: g.sub }
     } else {
+      ensure(
+        req.body.mode !== 'login',
+        404,
+        'No account found with this Google email. Please create an account first.',
+      )
       ensure((await setting('registration')) === 'on', 403)
       const raw = String(req.body.username || '').trim()
       if (!raw) {

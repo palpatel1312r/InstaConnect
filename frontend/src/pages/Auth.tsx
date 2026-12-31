@@ -68,6 +68,7 @@ export function Auth() {
       const r = await api.post('/auth/google', {
         credential: token,
         code: pin,
+        mode: pickUser ? 'register' : mode,
         ...(chosen ? { username: chosen } : {}),
         ...(pw ? { password: pw } : {}),
       })
