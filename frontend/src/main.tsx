@@ -164,6 +164,11 @@ function Layout() {
               <input name="q" placeholder="Search InstaConnect" aria-label="Search" />
             </form>
             <div className="row">
+              <span className="mobileonly">
+                <Icon label="Create" onClick={() => create('Post')}>
+                  <Plus />
+                </Icon>
+              </span>
               <Icon label="Notifications" onClick={() => open(!alerts)}>
                 <Heart />
                 {!!count && <i />}
@@ -212,11 +217,22 @@ function Layout() {
         </motion.main>
       </div>
       <nav className="bottom">
-        {nav.slice(0, 2)}
-        <button aria-label="Create" onClick={() => create('Post')}>
-          <Plus />
-        </button>
-        {nav.slice(2, 4)}
+        <NavLink end to="/" title="Home" aria-label="Home">
+          <House />
+        </NavLink>
+        <NavLink to="/reels" title="Reels" aria-label="Reels">
+          <Clapperboard />
+        </NavLink>
+        <NavLink to="/messages" title="Messages" aria-label="Messages">
+          <MessageCircle />
+          {!!unread && <b className="badge">{unread}</b>}
+        </NavLink>
+        <NavLink to="/explore" title="Search" aria-label="Search">
+          <Search />
+        </NavLink>
+        <NavLink to={profile(me)} title="Profile" aria-label="Profile">
+          <Avatar u={me} size={28} />
+        </NavLink>
       </nav>
       {full && (
         <Link to="/" className="exitfull" aria-label="Close viewer">

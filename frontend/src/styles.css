@@ -528,6 +528,7 @@ body:has(dialog[open]) {
   overflow: auto;
 }
 .mobilebrand,
+.mobileonly,
 .bottom,
 .exitfull {
   display: none;
@@ -1153,8 +1154,16 @@ progress {
     z-index: 28;
   }
   .mobilebrand,
+  .mobileonly,
   .bottom {
     display: flex;
+  }
+  .mobileonly {
+    align-items: center;
+  }
+  .bottom a.active .avatar {
+    outline: 2px solid #087667;
+    outline-offset: 2px;
   }
   .mobilebrand {
     gap: 5px;
