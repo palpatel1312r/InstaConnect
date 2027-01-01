@@ -473,12 +473,14 @@ export function Reels() {
   return (
     <div className="reels">
       {!data.length && (
-        <>
+        <div className="reels-state">
           <State q={q} empty="No reels yet." />
-          <button className="primary mx-auto" onClick={() => create('Reel')}>
-            Create reel
-          </button>
-        </>
+          {!q.isLoading && !q.error && (
+            <button className="primary mx-auto" onClick={() => create('Reel')}>
+              Create reel
+            </button>
+          )}
+        </div>
       )}
       {data.map((p) => (
         <Post key={p.id} p={p} reel />

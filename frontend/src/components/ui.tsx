@@ -104,7 +104,9 @@ export function Modal({
 }
 export function State({ q, empty = 'Nothing here yet' }: { q: any; empty?: string }) {
   return q.isLoading ? (
-    <div className="skeleton" aria-label="Loading" />
+    <div className="loading-box" role="status" aria-label="Loading">
+      <span className="spinner" aria-hidden="true" />
+    </div>
   ) : q.error ? (
     <div className="empty">
       {message(q.error)}{' '}

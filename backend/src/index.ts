@@ -54,7 +54,14 @@ app.get('/health', async (req, res) => {
 })
 app.use(
   '/api',
-  rateLimit({ windowMs: 60000, limit: 700, standardHeaders: true, legacyHeaders: false }),
+  rateLimit({
+    windowMs: 60000,
+    limit: 1000,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: (req) => req.method === 'GET' && req.path.startsWith('/media/'),
+    message: { error: 'Too many requests, please slow down and try again.' },
+  }),
   (req, res, next) => {
     res.set('Cache-Control', 'private, no-store')
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method))

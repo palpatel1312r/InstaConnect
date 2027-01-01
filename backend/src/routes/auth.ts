@@ -23,11 +23,27 @@ import { randomInt } from 'node:crypto'
 import { pushOn, background, tokenMail, mail, disconnect, io } from '../services/notify.js'
 const r = Router()
 export default r
-const limited = rateLimit({
-  windowMs: 15 * 60000,
-  limit: 30,
+const availableLimit = rateLimit({
+  windowMs: 60000,
+  limit: 60,
   standardHeaders: true,
   legacyHeaders: false,
+  message: { error: 'Too many username checks, please wait a moment.' },
+})
+const loginLimit = rateLimit({
+  windowMs: 15 * 60000,
+  limit: 30,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many sign-in attempts, please wait a few minutes and try again.' },
+})
+const limited = rateLimit({
+  windowMs: 15 * 60000,
+  limit: 50,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests, please wait a few minutes and try again.' },
 })
 const email = z.string().trim().toLowerCase().email().max(254)
 const totp = (name: string, secret: string) =>
@@ -87,7 +103,7 @@ r.get('/config', async (req, res) => {
     registration: (await setting('registration')) === 'on',
   })
 })
-r.get('/available', limited, async (req, res) => {
+r.get('/available', availableLimit, async (req, res) => {
   res.json({
     available: !(await one('SELECT id FROM users WHERE username=?', [handle.parse(req.query.username)])),
   })
@@ -100,7 +116,7 @@ r.post('/register', limited, async (req, res) => {
   background(tokenMail(uid, b.email, 'verify'))
   await session(req, res, { id: uid })
 })
-r.post('/login', limited, async (req, res) => {
+r.post('/login', loginLimit, async (req, res) => {
   const b = z.object({ login: text(254), password: text(128) }).parse(req.body)
   const u = await one('SELECT * FROM users WHERE email=? OR username=?', [b.login, b.login])
   ensure(
@@ -110,7 +126,7 @@ r.post('/login', limited, async (req, res) => {
   )
   await session(req, res, u)
 })
-r.post('/google', limited, async (req, res) => {
+r.post('/google', loginLimit, async (req, res) => {
   ensure(env.GOOGLE_CLIENT_ID, 503, 'Google sign-in disabled')
   const ticket = await new OAuth2Client(env.GOOGLE_CLIENT_ID)
     .verifyIdToken({ idToken: text(5000).parse(req.body.credential), audience: env.GOOGLE_CLIENT_ID })

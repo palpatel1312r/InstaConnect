@@ -11,7 +11,7 @@ services:
       - key: PORT
         value: "4100"
       - key: TRUST_PROXY
-        value: "1"
+        value: "2"
       - key: WEB_ORIGIN
         value: https://instaconnect-phi.vercel.app
       - key: JWT_SECRET

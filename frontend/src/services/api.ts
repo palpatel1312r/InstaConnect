@@ -42,6 +42,20 @@ api.interceptors.response.use(
   async (err) => {
     const cfg = err.config
     if (
+      err.response?.status === 429 &&
+      cfg &&
+      cfg.method?.toLowerCase() === 'get' &&
+      !cfg._retried429
+    ) {
+      cfg._retried429 = true
+      const retryAfter = Number(err.response.headers?.['retry-after'])
+      const delay = Number.isFinite(retryAfter)
+        ? Math.min(5000, Math.max(500, retryAfter * 1000))
+        : 1500
+      await new Promise((r) => setTimeout(r, delay))
+      return api.request(cfg)
+    }
+    if (
       err.response?.status === 401 &&
       cfg &&
       !cfg.retried &&

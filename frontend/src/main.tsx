@@ -254,7 +254,9 @@ function App() {
     return (
       <div className="splash">
         <Brand />
-        <div className="skeleton" />
+        <div className="loading-box" role="status" aria-label="Loading">
+          <span className="spinner" aria-hidden="true" />
+        </div>
       </div>
     )
   if (me.error && (me.error as any)?.response?.status !== 401) return <State q={me} />
