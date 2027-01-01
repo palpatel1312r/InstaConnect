@@ -9,7 +9,15 @@ export const api = axios.create({
   withCredentials: true,
 })
 export const cache = new QueryClient({
-  defaultOptions: { queries: { retry: false, staleTime: 20000, refetchOnWindowFocus: false } },
+  defaultOptions: {
+    queries: {
+      retry: false,
+      staleTime: 60000,
+      gcTime: 10 * 60 * 1000,
+      refetchOnWindowFocus: false,
+      refetchIntervalInBackground: false,
+    },
+  },
 })
 export const socket = io({
   autoConnect: false,
@@ -75,10 +83,21 @@ export async function mutate(url: string, data: any = {}, method = 'POST', note?
     const r = await api.request({ url, data, method })
     if (note) toast.success(note)
     const prefix = '/' + url.split('/')[1]
-    if (prefix === '/users' || prefix === '/auth')
-      void invalidate('/users', '/auth/me', '/posts', '/stories', '/reels', '/messages')
-    else if (prefix === '/posts' || prefix === '/reels') void invalidate('/posts', '/reels', '/users')
-    else void invalidate(prefix)
+    if (url.startsWith('/auth/resend') || url.startsWith('/auth/delete/')) {
+      // No cache invalidation needed for OTP/verification emails
+    } else if (url.startsWith('/auth/')) {
+      void invalidate('/auth/me', '/auth/sessions')
+    } else if (url.startsWith('/users/settings')) {
+      void invalidate('/users/settings', '/auth/me')
+    } else if (url.startsWith('/users/avatar') || url.startsWith('/users/profile')) {
+      void invalidate('/users', '/auth/me')
+    } else if (prefix === '/users') {
+      void invalidate('/users')
+    } else if (prefix === '/posts' || prefix === '/reels') {
+      void invalidate(prefix)
+    } else {
+      void invalidate(prefix)
+    }
     return r.data
   } catch (e) {
     toast.error(message(e))

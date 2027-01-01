@@ -19,7 +19,7 @@ export function Inbox() {
   const { me } = useApp(),
     go = useNavigate(),
     id = Number(useParams().id),
-    list = useData('/messages/conversations', true, 5000),
+    list = useData('/messages/conversations', true, 10000),
     c = list.data?.find((x) => x.id === id)
   const [modal, open] = useState(''),
     [search, find] = useState(''),
@@ -31,7 +31,7 @@ export function Inbox() {
     '/users/directory?q=' + encodeURIComponent(term),
     modal === 'New conversation' || modal === 'Members',
   )
-  const msgs = useData('/messages/' + id + (before ? '?before=' + before : ''), !!c?.approved, 3000)
+  const msgs = useData('/messages/' + id + (before ? '?before=' + before : ''), !!c?.approved, 6000)
   const [body, type] = useState(''),
     [file, attach] = useState<File>(),
     [record, setRecord] = useState(false),
