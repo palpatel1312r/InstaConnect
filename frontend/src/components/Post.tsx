@@ -303,7 +303,14 @@ export function Post({
     <article className={reel ? 'reel' : 'post card'} ref={el}>
       {reel ? (
         <>
-          <Video active={active} reel m={p.media[0]} />
+          <Video
+            active={active}
+            reel
+            m={p.media[0]}
+            onDoubleTap={() => {
+              if (!liked) void toggleLike()
+            }}
+          />
           <div className="overlay">
             {header}
             {caption}

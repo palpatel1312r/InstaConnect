@@ -10,6 +10,7 @@ import {
   Play,
   Volume2,
   VolumeX,
+  Heart,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Data, media, mutate, profile, message, useList, api } from '../services/api'
@@ -236,14 +237,19 @@ export function Video({
   m,
   active = true,
   reel = false,
+  onDoubleTap,
 }: {
   m: Data
   active?: boolean
   reel?: boolean
+  onDoubleTap?: () => void
 }) {
   const ref = useRef<HTMLVideoElement>(null),
-    [muted, setMuted] = useState(true),
-    [paused, setPaused] = useState(true)
+    tapTimer = useRef<number>(),
+    lastTap = useRef(0),
+    [muted, setMuted] = useState(false),
+    [paused, setPaused] = useState(true),
+    [burst, setBurst] = useState(false)
   useEffect(() => {
     const v = ref.current!
     let h: any,
@@ -269,9 +275,32 @@ export function Video({
   }, [m.file])
   useEffect(() => {
     const v = ref.current!
-    if (active && reel) void v.play().catch(() => {})
-    else v.pause()
+    if (active && reel) {
+      v.muted = muted
+      void v.play().catch(() => {
+        v.muted = true
+        setMuted(true)
+        void v.play().catch(() => {})
+      })
+    } else v.pause()
   }, [active, reel, m.file])
+  function handleTap() {
+    if (!reel) return
+    const now = Date.now()
+    if (now - lastTap.current < 280) {
+      clearTimeout(tapTimer.current)
+      lastTap.current = 0
+      onDoubleTap?.()
+      setBurst(true)
+      window.setTimeout(() => setBurst(false), 650)
+      return
+    }
+    lastTap.current = now
+    tapTimer.current = window.setTimeout(() => {
+      const v = ref.current
+      if (v) v.paused ? void v.play() : v.pause()
+    }, 240)
+  }
   return (
     <>
       <video
@@ -283,17 +312,22 @@ export function Video({
         loop={reel}
         onPause={() => setPaused(true)}
         onPlay={() => setPaused(false)}
-        onClick={() => {
-          const v = ref.current!
-          if (reel) v.paused ? void v.play() : v.pause()
-        }}
+        onClick={handleTap}
       />
       {reel && (
         <>
-          <button className="sound" aria-label="Toggle sound" onClick={() => setMuted(!muted)}>
-            {muted ? <VolumeX /> : <Volume2 />}
+          <button
+            className="sound"
+            aria-label="Toggle sound"
+            onClick={(e) => {
+              e.stopPropagation()
+              setMuted(!muted)
+            }}
+          >
+            {muted ? <VolumeX size={22} /> : <Volume2 size={22} />}
           </button>
           {paused && <Play className="playicon" size={48} />}
+          {burst && <Heart className="reelheart" size={78} fill="#f04e67" color="#f04e67" />}
         </>
       )}
     </>

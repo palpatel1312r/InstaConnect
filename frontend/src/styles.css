@@ -1050,13 +1050,56 @@ progress {
   display: none;
 }
 .reel .sound {
-  padding: 8px;
+  top: 38%;
+  left: 50%;
+  right: auto;
+  transform: translate(-50%, -50%);
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(16, 24, 25, 0.62);
 }
 .playicon {
   position: absolute;
-  top: 45%;
-  left: 45%;
+  top: 52%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 72px;
+  height: 72px;
+  padding: 16px;
+  border-radius: 50%;
+  background: rgba(16, 24, 25, 0.62);
+  color: white;
   pointer-events: none;
+}
+.reelheart {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 3;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.45));
+  animation: icReelHeart 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes icReelHeart {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  30% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.18);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -62%) scale(1.1);
+  }
 }
 .broadcast {
   width: 100%;
