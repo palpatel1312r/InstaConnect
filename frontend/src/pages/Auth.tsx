@@ -1,29 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
 import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
 import { ArrowRight, Eye, EyeOff, MapPin } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { api, Data, get, message, useData, invalidate, cache } from '../services/api'
 import { Brand } from '../components/ui'
-const pass = z.string().min(10, 'Choose at least 10 characters').max(72)
-const schemas = {
-  login: z.object({
-    login: z.string().trim().min(1),
-    password: z.string().min(1),
-    code: z.string().optional(),
-  }),
-  register: z.object({
-    full_name: z.string().trim().min(1).max(80),
-    username: z.string().regex(/^[a-zA-Z0-9_]{3,30}$/, 'Use 3–30 letters, numbers or underscores'),
-    email: z.string().email(),
-    password: pass,
-  }),
-  'forgot-password': z.object({ email: z.string().email() }),
-  'reset-password': z.object({ password: pass }),
-  verify: z.object({}),
-}
-type Mode = keyof typeof schemas
+type Mode = 'login' | 'register' | 'forgot-password' | 'reset-password' | 'verify'
 export function Auth() {
   const hash = new URLSearchParams(location.hash.slice(1))
   const [mode, setMode] = useState<Mode>(
@@ -44,8 +25,8 @@ export function Auth() {
     handleSubmit,
     reset,
     watch,
-    formState: { errors, isSubmitting },
-  } = useForm<Data>({ resolver: zodResolver(schemas[mode] as any) })
+    formState: { isSubmitting },
+  } = useForm<Data>()
   const user = watch('username'),
     code = watch('code')
   function change(m: Mode) {
@@ -184,7 +165,6 @@ export function Auth() {
           </button>
         )}
       </span>
-      {errors[key] && <small className="error">{String(errors[key]?.message)}</small>}
     </label>
   )
   return (
@@ -213,6 +193,7 @@ export function Auth() {
             {info && <p className="link">{info}</p>}
           </div>
           <form
+            noValidate
             className="stack"
             onSubmit={
               credential
@@ -239,7 +220,6 @@ export function Auth() {
                       value={googleUser}
                       onChange={(e) => setGoogleUser(e.target.value)}
                       autoFocus
-                      required
                     />
                   </div>
                 </label>
@@ -250,7 +230,6 @@ export function Auth() {
                     <input
                       type={show ? 'text' : 'password'}
                       placeholder="Optional — at least 10 characters"
-                      minLength={10}
                       autoComplete="new-password"
                       value={googlePw}
                       onChange={(e) => setGooglePw(e.target.value)}

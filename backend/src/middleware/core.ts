@@ -107,7 +107,7 @@ export const errors: ErrorRequestHandler = (err, req, res, next) => {
     .json({
       error:
         err instanceof z.ZodError
-          ? err.issues[0].path.join('.') + ' ' + err.issues[0].message
+          ? [err.issues[0].path.join('.'), err.issues[0].message].filter(Boolean).join(': ')
           : err.http
             ? err.message
             : status === 409

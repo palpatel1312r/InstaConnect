@@ -462,6 +462,7 @@ export function Settings() {
           </label>
         </div>
         <form
+          noValidate
           className="stack"
           onSubmit={async (e) => {
             e.preventDefault()
@@ -471,15 +472,15 @@ export function Settings() {
         >
           <label>
             Username
-            <input required name="username" defaultValue={me.username} pattern="[a-zA-Z0-9_]{3,30}" />
+            <input name="username" defaultValue={me.username} />
           </label>
           <label>
             Full name
-            <input required name="full_name" defaultValue={me.full_name} />
+            <input name="full_name" defaultValue={me.full_name} />
           </label>
           <label>
             Bio
-            <textarea name="bio" maxLength={240} defaultValue={me.bio} />
+            <textarea name="bio" defaultValue={me.bio} />
           </label>
           <label>
             Website
@@ -562,6 +563,7 @@ export function Settings() {
           )}
         </div>
         <form
+          noValidate
           className="stack"
           onSubmit={async (e) => {
             e.preventDefault()
@@ -632,12 +634,9 @@ export function Settings() {
                   <input
                     type="text"
                     inputMode="numeric"
-                    maxLength={6}
-                    pattern="\d{6}"
                     placeholder="Enter 6-digit OTP"
                     value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    required
+                    onChange={(e) => setOtpCode(e.target.value)}
                   />
                   <button
                     type="button"
@@ -668,7 +667,6 @@ export function Settings() {
                 type="password"
                 name="current"
                 placeholder="Current password"
-                required
                 autoComplete="current-password"
               />
               {action === 'change' && (
@@ -676,9 +674,7 @@ export function Settings() {
                   type="password"
                   name="password"
                   autoComplete="new-password"
-                  minLength={10}
                   placeholder="New password"
-                  required
                 />
               )}
               {setup && (
@@ -688,7 +684,7 @@ export function Settings() {
                 </>
               )}
               {(setup || !!me.two_factor) && (
-                <input name="code" placeholder="Authenticator code" required />
+                <input name="code" placeholder="Authenticator code" />
               )}
               <button className="soft">{setup ? 'Confirm code' : 'Continue'}</button>
             </>

@@ -64,7 +64,7 @@ export function Compose({
   }
   return (
     <Modal title={source ? 'Publish a remix' : 'Create'} close={close}>
-      <form className="stack" onSubmit={submit}>
+      <form className="stack" noValidate onSubmit={submit}>
         {!source && (
           <div className="tabs">
             {(['Post', 'Story', 'Reel', 'Live'] as Kind[]).map((k) => (
@@ -86,7 +86,7 @@ export function Compose({
           <>
             <label>
               Live title
-              <input name="title" maxLength={100} required />
+              <input name="title" />
             </label>
             <p>
               Camera and microphone access are required. Participants connect directly to your browser.
@@ -134,7 +134,6 @@ export function Compose({
             <textarea
               name="caption"
               placeholder="Write a caption, #hashtag or @mention"
-              maxLength={story ? 240 : 2200}
             />
             {story ? (
               <label className="row">
@@ -142,8 +141,8 @@ export function Compose({
               </label>
             ) : (
               <>
-                <input name="location" placeholder="Add location" maxLength={120} />
-                {reel && <input name="audio" placeholder="Original audio · credit" maxLength={150} />}
+                <input name="location" placeholder="Add location" />
+                {reel && <input name="audio" placeholder="Original audio · credit" />}
                 <select name="category" aria-label="Category">
                   <option value="">Choose category</option>
                   {categories.map((c: Data) => (
@@ -157,7 +156,7 @@ export function Compose({
                   <div className="stack pt-3">
                     <input name="tags" placeholder="Tag usernames, separated by commas" />
                     <input name="collab" placeholder="Invite collaborator by username" />
-                    <input name="alt" placeholder="Alternative text" maxLength={200} />
+                    <input name="alt" placeholder="Alternative text" />
                     <label>
                       Publish later
                       <input type="datetime-local" name="publish_at" />

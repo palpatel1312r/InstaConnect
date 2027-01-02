@@ -322,7 +322,6 @@ export function Inbox() {
                   <input
                     placeholder="Message…"
                     value={body}
-                    maxLength={4000}
                     onChange={(e) => {
                       type(e.target.value)
                       if (Date.now() - last.current > 800) {

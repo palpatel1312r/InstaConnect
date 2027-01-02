@@ -99,6 +99,7 @@ function Comments({ p, onAdded }: { p: Data; onAdded?: (delta: number) => void }
       </div>
       {reply && <button onClick={() => set(null)}>Replying to @{reply.username} ×</button>}
       <form
+        noValidate
         className="row"
         onSubmit={async (e) => {
           e.preventDefault()
@@ -140,9 +141,7 @@ function Comments({ p, onAdded }: { p: Data; onAdded?: (delta: number) => void }
           value={body}
           ref={input}
           placeholder="Write a comment…"
-          maxLength={1600}
           onChange={(e) => type(e.target.value)}
-          required
         />
         <button className="link" disabled={!body.trim()}>
           Post

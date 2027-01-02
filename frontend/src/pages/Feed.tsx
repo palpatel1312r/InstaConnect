@@ -250,6 +250,7 @@ export function Story() {
           <button onClick={() => set('Views')}>Viewers</button>
         ) : (
           <form
+            noValidate
             className="row"
             onSubmit={async (e) => {
               e.preventDefault()
@@ -267,7 +268,7 @@ export function Story() {
               }
             }}
           >
-            <input name="body" required onFocus={() => stop(true)} placeholder="Send a reply…" />
+            <input name="body" onFocus={() => stop(true)} placeholder="Send a reply…" />
             <button aria-label="Send">
               <Send />
             </button>
@@ -360,7 +361,6 @@ export function Explore() {
           type="search"
           defaultValue={q}
           placeholder="People, places, posts or #hashtags"
-          maxLength={100}
         />
         <button className="primary" aria-label="Search">
           <Search size={20} />

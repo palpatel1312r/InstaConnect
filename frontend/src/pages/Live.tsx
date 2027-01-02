@@ -208,6 +208,7 @@ export function Live() {
         ))}
       </div>
       <form
+        noValidate
         className="row"
         onSubmit={(e) => {
           e.preventDefault()
@@ -215,7 +216,7 @@ export function Live() {
           e.currentTarget.reset()
         }}
       >
-        <input name="body" placeholder="Say something…" required maxLength={500} />
+        <input name="body" placeholder="Say something…" />
         <button aria-label="Send">
           <Send />
         </button>
